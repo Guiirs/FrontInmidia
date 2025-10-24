@@ -1,0 +1,31 @@
+# Sistema Operacional
+.DS_Store
+Thumbs.db
+
+# Configurações de IDEs (Exemplos)
+.vscode/
+.idea/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# Logs (se houver)
+logs
+*.log# Sistema Operacional
+.DS_Store
+Thumbs.db
+
+# Configurações de IDEs (Exemplos)
+.vscode/
+.idea/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# Logs (se houver)
+logs
+*.log
