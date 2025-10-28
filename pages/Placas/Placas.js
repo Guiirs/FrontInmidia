@@ -242,7 +242,15 @@ export async function setupPlacasPage() {
             if (!placaCard) return; // Sai se não clicou dentro de um card
 
             const placaId = placaCard.dataset.placaId;
-            if (!placaId) return; // Sai se o card não tiver ID
+            
+            // <<< CORREÇÃO DE ROBUSTEZ: Verifica nulo, vazio e a string 'undefined' >>>
+            if (!placaId || String(placaId) === 'undefined' || String(placaId).trim() === '') {
+                 console.warn("Navegação cancelada: O ID da placa no card DOM é inválido ou indefinido.", placaId);
+                 showToast('Não foi possível carregar detalhes. ID da placa ausente.', 'error');
+                 return; // ABORTA O HANDLER SE O ID FOR INVÁLIDO/AUSENTE
+            }
+            // <<< FIM DA CORREÇÃO DE ROBUSTEZ >>>
+            
 
             const editButton = e.target.closest('.placa-card__action-button--edit');
             const deleteButton = e.target.closest('.placa-card__action-button--delete');
@@ -280,7 +288,7 @@ export async function setupPlacasPage() {
         // Filtro de Disponibilidade
         listenerManager.add(disponibilidadeFilter, 'change', () => {
             currentFilters.disponivel = disponibilidadeFilter.value;
-            loadPlacas(1); // Volta para a primeira página
+            loadPlacas(1); // Volta para a primeira página ao mudar filtro
         });
 
         // Paginação (delegação de evento)

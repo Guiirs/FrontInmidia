@@ -1,11 +1,12 @@
 // pages/Regioes/Regioes.js
-import { fetchRegioes, createRegiao, updateRegiao, deleteRegiao } from '../../services/api.js';
+import { createRegiao, updateRegiao, deleteRegiao } from '../../services/api.js'; // fetchRegioes removido
 import { showToast, showConfirmationModal } from '../../utils/ui.js';
 import Spinner from '../../components/Spinner/Spinner.js';
 import { showModal, hideModal } from '../../components/Modal/Modal.js';
 import { validateForm } from '../../utils/validator.js';
-// Importa o gestor de listeners
 import { createListenerManager } from '../../utils/events.js';
+// <<< NOVO: Importa do state.js >>>
+import { getRegioes, clearRegioesCache } from '../../state/state.js';
 
 // A função que retorna o HTML estático (inalterada)
 export default function RegioesPage() {
@@ -26,7 +27,6 @@ export default function RegioesPage() {
                         </tr>
                     </thead>
                     <tbody id="regioes-table-body">
-                         {/* Conteúdo preenchido via JS */}
                     </tbody>
                 </table>
             </div>
@@ -60,9 +60,8 @@ export async function setupRegioesPage() {
             return;
         }
         tableBody.innerHTML = regioes.map(regiao => `
-            {/* <<< CORREÇÃO: Usar _id >>> */}
             <tr data-regiao-id="${regiao._id}" data-regiao-nome="${regiao.nome}">
-                <td>${regiao._id}</td> {/* <<< CORREÇÃO: Usar _id >>> */}
+                <td>${regiao._id}</td>
                 <td>${regiao.nome}</td>
                 <td class="regioes-page__actions">
                     <button class="regioes-page__action-button regioes-page__action-button--edit" title="Editar">
@@ -82,7 +81,8 @@ export async function setupRegioesPage() {
     async function loadRegioes() {
         tableBody.innerHTML = `<tr><td colspan="3">${Spinner('A carregar regiões...')}</td></tr>`;
         try {
-            const regioes = await fetchRegioes();
+            // <<< ALTERADO: Usa getRegioes() do state >>>
+            const regioes = await getRegioes();
             renderTable(regioes);
         } catch (error) {
             tableBody.innerHTML = `<tr><td colspan="3" style="text-align:center; padding: 2rem; color: var(--accent-red);">Erro ao carregar regiões.</td></tr>`;
@@ -100,7 +100,6 @@ export async function setupRegioesPage() {
         const escapedNome = nome.replace(/"/g, '&quot;');
         return `
             <form id="regiao-form" class="modal-form" novalidate>
-                {/* Ajustado para usar __grid e __input-group--full */}
                 <div class="modal-form__grid">
                     <div class="modal-form__input-group modal-form__input-group--full">
                         <label for="nome">Nome da Região</label>
@@ -183,9 +182,13 @@ export async function setupRegioesPage() {
                      await createRegiao({ nome });
                      showToast('Região criada com sucesso!', 'success');
                  }
+                 
+                 // <<< ALTERADO: Limpa o cache antes de recarregar >>>
+                 clearRegioesCache();
+                 
                  hideModal();
                  modalListenerManager.removeAll(); // Limpa listeners do modal
-                 loadRegioes(); // Recarrega a lista da página principal
+                 loadRegioes(); // Recarrega a lista da página principal (agora vai buscar à API)
              } catch (error) {
                  showToast(error.message || 'Erro ao guardar região.', 'error');
                  // Reabilita botão apenas no erro
@@ -220,8 +223,12 @@ export async function setupRegioesPage() {
         showConfirmationModal(`Tem a certeza de que deseja apagar a região "${nome}"?`, async () => {
             try {
                 await deleteRegiao(id);
+                
+                // <<< ALTERADO: Limpa o cache antes de recarregar >>>
+                clearRegioesCache();
+                
                 showToast('Região apagada com sucesso!', 'success');
-                loadRegioes(); // Recarrega a lista
+                loadRegioes(); // Recarrega a lista (agora vai buscar à API)
             } catch (error) {
                 showToast(error.message || 'Erro ao apagar região.', 'error');
             }

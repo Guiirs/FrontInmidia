@@ -1,16 +1,16 @@
 // pages/PlacaFormPage/PlacaFormPage.js
 import { navigate } from '../../router.js';
-import { fetchRegioes, fetchPlacaById, addPlaca, updatePlaca } from '../../services/api.js';
+// <<< ALTERADO: fetchRegioes removido >>>
+import { fetchPlacaById, addPlaca, updatePlaca } from '../../services/api.js';
 import { showToast } from '../../utils/ui.js';
-// Importa getImageUrl
 import { getImageUrl } from '../../utils/helpers.js';
 import Spinner from '../../components/Spinner/Spinner.js';
-// Importa a função de validação
 import { validateForm } from '../../utils/validator.js';
-// Importa o gestor de listeners
 import { createListenerManager } from '../../utils/events.js';
+// <<< NOVO: Importa do state.js >>>
+import { getRegioes } from '../../state/state.js';
 
-// Função que retorna o HTML (com name="numero_placa" adicionado)
+// Função que retorna o HTML (inalterada)
 export default function PlacaFormPage() {
     return `
         <div class="placa-form-page">
@@ -18,7 +18,6 @@ export default function PlacaFormPage() {
                 <div class="placa-form-page__grid">
                     <div class="placa-form-page__input-group placa-form-page__input-group--full">
                         <label for="numero_placa" class="placa-form-page__label">Número da Placa</label>
-                        {/* Adicionado 'name' que faltava */}
                         <input type="text" id="numero_placa" name="numero_placa" class="placa-form-page__input" required>
                         <div class="modal-form__error-message" data-for="numero_placa"></div>
                     </div>
@@ -39,7 +38,6 @@ export default function PlacaFormPage() {
                     </div>
                     <div class="placa-form-page__input-group">
                         <label for="regiao_id" class="placa-form-page__label">Região</label>
-                         {/* Mantido name="regiao_id", ajustaremos no FormData */}
                         <select id="regiao_id" name="regiao_id" class="placa-form-page__select" required>
                             <option value="">A carregar regiões...</option>
                         </select>
@@ -77,7 +75,7 @@ export async function setupPlacaFormPage(params) {
     const isEditMode = params && params.id;
     const form = document.getElementById('placa-form');
 
-    // Referências aos elementos
+    // ... (referências de elementos inalteradas) ...
     const cancelButton = document.getElementById('cancel-button');
     const regiaoSelect = document.getElementById('regiao_id');
     const imageInput = document.getElementById('imagem');
@@ -85,7 +83,6 @@ export async function setupPlacaFormPage(params) {
     const imagePreviewText = document.getElementById('image-preview-text');
     const removeImageButton = document.getElementById('remove-image-button');
 
-    // Verifica elementos essenciais
     if (!form || !cancelButton || !regiaoSelect || !imageInput || !imagePreview || !imagePreviewText || !removeImageButton) {
         console.error("[PlacaFormPage] Elementos essenciais do formulário não encontrados.");
         return () => { console.log("[PlacaFormPage] Cleanup skipped (elements not found)."); };
@@ -93,16 +90,16 @@ export async function setupPlacaFormPage(params) {
 
     let imageRemoved = false;
 
-    // Regras de validação
+    // Regras de validação (inalteradas)
     const validationRules = {
         numero_placa: [{ type: 'required' }, { type: 'maxLength', param: 50 }],
-        regiao_id: [{ type: 'required', message: 'Por favor, selecione uma região.' }], // Valida o select original
+        regiao_id: [{ type: 'required', message: 'Por favor, selecione uma região.' }],
         nomeDaRua: [{ type: 'optional' }, { type: 'maxLength', param: 255 }],
         coordenadas: [{ type: 'optional' }, { type: 'coords', message: 'Formato inválido (ex: -3.12, -38.45)' }],
         tamanho: [{ type: 'optional' }, { type: 'maxLength', param: 50 }],
     };
 
-    /** Atualiza a pré-visualização da imagem */
+    /** Atualiza a pré-visualização da imagem (função inalterada) */
     function updateImagePreview(src) {
         if (src && src !== '#') {
             imagePreview.src = src;
@@ -120,18 +117,18 @@ export async function setupPlacaFormPage(params) {
     /** Carrega as regiões da API e preenche o select */
     async function loadRegioes() {
          try {
-            const regioes = await fetchRegioes();
+            // <<< ALTERADO: Usa getRegioes() do state >>>
+            const regioes = await getRegioes();
             const currentValue = regiaoSelect.value;
-            regiaoSelect.innerHTML = '<option value="">Selecione uma região...</option>'; // Limpa e adiciona padrão
+            regiaoSelect.innerHTML = '<option value="">Selecione uma região...</option>';
             regioes.forEach(regiao => {
-                // <<< CORREÇÃO AQUI: Usar _id para o valor da opção >>>
+                // <<< CORREÇÃO MANTIDA: Usar _id >>>
                 regiaoSelect.innerHTML += `<option value="${regiao._id}">${regiao.nome}</option>`;
             });
-            // Restaura valor selecionado anteriormente, se ainda existir na lista
              if (currentValue && regioes.some(r => String(r._id) === currentValue)) {
                  regiaoSelect.value = currentValue;
              } else {
-                  regiaoSelect.value = ""; // Garante que "Selecione..." fique visível
+                  regiaoSelect.value = "";
              }
         } catch (error) {
             showToast('Erro ao carregar regiões.', 'error');
@@ -139,19 +136,19 @@ export async function setupPlacaFormPage(params) {
         }
     }
 
-    /** Preenche o formulário com dados da placa (modo edição) */
+    /** Preenche o formulário com dados da placa (modo edição) (função inalterada) */
     async function populateForm() {
         if (!isEditMode) return;
         const pageContainer = document.querySelector('.placa-form-page');
         if (pageContainer) pageContainer.style.opacity = '0.7';
 
         try {
-            const placa = await fetchPlacaById(params.id); // API retorna dados com _id e regiao_id
+            const placa = await fetchPlacaById(params.id);
             form.querySelector('#numero_placa').value = placa.numero_placa || '';
             form.querySelector('#nomeDaRua').value = placa.nomeDaRua || '';
             form.querySelector('#coordenadas').value = placa.coordenadas || '';
             form.querySelector('#tamanho').value = placa.tamanho || '';
-            regiaoSelect.value = placa.regiao_id || ''; // Preenche select com o ID (_id)
+            regiaoSelect.value = placa.regiao_id || '';
 
             const placeholderUrl = '/assets/img/placeholder.png';
             const imageUrl = getImageUrl(placa.imagem, '#');
@@ -166,7 +163,7 @@ export async function setupPlacaFormPage(params) {
         }
     }
 
-    // --- Handlers de Eventos ---
+    // --- Handlers de Eventos (funções inalteradas) ---
 
     const handleCancelClick = () => navigate('/placas');
     listenerManager.add(cancelButton, 'click', handleCancelClick);
@@ -180,9 +177,9 @@ export async function setupPlacaFormPage(params) {
              imageRemoved = false;
         } else {
              if (isEditMode) {
-                 populateForm(); // Repopula para restaurar
+                 populateForm();
              } else {
-                 updateImagePreview(null); // Limpa
+                 updateImagePreview(null);
              }
              imageRemoved = false;
         }
@@ -201,7 +198,7 @@ export async function setupPlacaFormPage(params) {
         e.preventDefault();
         const validationResult = validateForm(form, validationRules);
 
-        // Reforça validação da região
+        // Validação da região (inalterada)
         const selectedRegiaoId = regiaoSelect.value;
         if (!selectedRegiaoId) {
             if (!validationResult.errors.regiao_id) {
@@ -232,7 +229,7 @@ export async function setupPlacaFormPage(params) {
             submitButton.textContent = 'A guardar...';
         }
 
-        // Lógica para remoção da imagem
+        // Lógica de remoção de imagem (inalterada)
         const currentImageFile = formData.get('imagem');
         if (isEditMode && imageRemoved && (!currentImageFile || !currentImageFile.name)) {
             formData.delete('imagem');
@@ -241,27 +238,27 @@ export async function setupPlacaFormPage(params) {
             formData.delete('imagem');
         }
 
-        // --- Ajuste para MongoDB ---
+        // Ajuste para MongoDB (inalterado)
         const regiaoIdValue = formData.get('regiao_id');
         if (regiaoIdValue) {
-            formData.set('regiao', regiaoIdValue); // Adiciona/sobrescreve com a chave 'regiao'
+            formData.set('regiao', regiaoIdValue);
         }
-        formData.delete('regiao_id'); // Remove a chave original
-        // -------------------------
+        formData.delete('regiao_id');
 
         try {
             if (isEditMode) {
-                await updatePlaca(params.id, formData); // Passa ID (_id) e FormData
+                await updatePlaca(params.id, formData);
                 showToast('Placa atualizada com sucesso!', 'success');
             } else {
-                await addPlaca(formData); // Passa FormData
+                await addPlaca(formData);
                 showToast('Placa adicionada com sucesso!', 'success');
             }
-            navigate('/placas'); // Navega de volta para a lista
+            // <<< NOTA: Não limpamos o cache de regiões aqui, pois esta página não altera regiões >>>
+            navigate('/placas');
 
         } catch (error) {
             showToast(error.message || 'Erro ao guardar a placa.', 'error');
-            if (submitButton) { // Reabilita o botão no erro
+            if (submitButton) {
                  submitButton.disabled = false;
                  submitButton.textContent = 'Guardar';
             }
@@ -269,11 +266,11 @@ export async function setupPlacaFormPage(params) {
     };
     listenerManager.add(form, 'submit', handleFormSubmit);
 
-    // --- Inicialização da Página ---
+    // --- Inicialização da Página (inalterada) ---
     const pageContainer = document.querySelector('.placa-form-page');
     if (pageContainer) pageContainer.style.opacity = '0.5';
 
-    await loadRegioes(); // Espera regiões primeiro
+    await loadRegioes(); // Espera regiões primeiro (agora do cache)
     if (isEditMode) {
         await populateForm(); // Espera dados da placa depois
     }
@@ -281,7 +278,7 @@ export async function setupPlacaFormPage(params) {
     if (pageContainer) pageContainer.style.opacity = '1';
 
 
-    // Retorna a função de limpeza
+    // Retorna a função de limpeza (inalterada)
     return () => {
         console.log(`[PlacaFormPage] Cleaning up listeners...`);
         listenerManager.removeAll();

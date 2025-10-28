@@ -1,4 +1,5 @@
 // InMidia/frontend/state/state.js
+import { fetchRegioes as apiFetchRegioes } from '../services/api.js'; // Renomeia para evitar conflito
 
 // Evento personalizado para notificar mudanças no estado do utilizador
 const USER_STATE_CHANGED_EVENT = 'userStateChanged';
@@ -39,10 +40,9 @@ export function setUser(userData, token) { // Adicionado parâmetro token
         localStorage.removeItem('user');
         localStorage.removeItem('token'); // Remove ambos no logout
         user = null; // Garante que user é null no logout
-        // token = null; // Não precisa reatribuir o parâmetro token
     }
 
-    // Dispara o evento apenas se o estado realmente mudou (user pode ter mudado mesmo que token não)
+    // Dispara o evento apenas se o estado realmente mudou
     if (JSON.stringify(previousUser) !== JSON.stringify(user)) {
         document.dispatchEvent(new CustomEvent(USER_STATE_CHANGED_EVENT, { detail: { user } }));
         console.log('User state changed event dispatched:', user); // Log para depuração
@@ -54,8 +54,7 @@ export function setUser(userData, token) { // Adicionado parâmetro token
  * @returns {object | null}
  */
 export function getUser() {
-    // Se o estado local for nulo, tenta carregar do storage novamente (útil em alguns casos de refresh)
-    // Evita loop infinito se JSON.parse falhar repetidamente
+    // Se o estado local for nulo, tenta carregar do storage novamente
     if (user === null && localStorage.getItem('user')) {
         const storedUser = localStorage.getItem('user');
         try {
@@ -81,13 +80,11 @@ export function isAdmin() {
 
 /**
  * Permite que outras partes da aplicação reajam a mudanças no estado do utilizador.
- * @param {function} callback - Função a ser chamada quando o estado do utilizador muda. Recebe o novo objeto 'user' como argumento.
+ * @param {function} callback - Função a ser chamada quando o estado do utilizador muda.
  * @returns {function} - Uma função para cancelar a subscrição (remover o listener).
  */
 export function subscribeToUserState(callback) {
     const handler = (event) => {
-        // Verifica se event.detail existe antes de acessar event.detail.user
-        // Passa null se event.detail for null ou undefined (caso de logout)
         callback(event.detail ? event.detail.user : null);
     };
     document.addEventListener(USER_STATE_CHANGED_EVENT, handler);
@@ -98,17 +95,37 @@ export function subscribeToUserState(callback) {
     };
 }
 
-// Opcional: Recarregar do storage se ele mudar em outra aba
-/*
-window.addEventListener('storage', (event) => {
-    if (event.key === 'user' || event.key === 'token') {
-        const oldUser = user;
-        // Chamar setUser aqui pode criar loop, melhor chamar loadUserFromStorage diretamente
-        loadUserFromStorage();
-        if (JSON.stringify(oldUser) !== JSON.stringify(user)) {
-             document.dispatchEvent(new CustomEvent(USER_STATE_CHANGED_EVENT, { detail: { user } }));
-             console.log('User state reloaded from storage event.');
+
+// --- INÍCIO: Cache de Dados Comuns ---
+
+let regioesCache = null;
+// (Pode adicionar caches para clientes, etc., aqui)
+
+/**
+ * Busca regiões, usando cache se disponível.
+ * @param {boolean} forceRefresh - Se true, ignora o cache e busca da API.
+ * @returns {Promise<Array>} - A lista de regiões.
+ */
+export async function getRegioes(forceRefresh = false) {
+    if (!regioesCache || forceRefresh) {
+        console.log('[State] Fetching regioes from API...');
+        try {
+            regioesCache = await apiFetchRegioes();
+        } catch (error) {
+            console.error("[State] Erro ao buscar regiões para o cache:", error);
+            throw error; // Relança o erro para a página que chamou
         }
     }
-});
-*/
+    // Retorna uma cópia para evitar mutações acidentais do cache
+    return [...regioesCache];
+}
+
+/**
+ * Limpa o cache de regiões. Deve ser chamado após criar/editar/apagar uma região.
+ */
+export function clearRegioesCache() {
+    console.log('[State] Clearing regioes cache.');
+    regioesCache = null;
+}
+
+// --- FIM: Cache de Dados Comuns ---

@@ -1,15 +1,13 @@
 // pages/PlacaDetailsPage/PlacaDetailsPage.js
 import { fetchPlacaById, fetchClientes, createAluguel, fetchAlugueisByPlaca, deleteAluguel } from '../../services/api.js';
 import { showToast, showConfirmationModal } from '../../utils/ui.js';
-// <<< ALTERADO: Removida a importação de API_BASE_URL >>>
-// import { API_BASE_URL } from '../../utils/config.js';
-// <<< NOVO: Importa getImageUrl >>>
+// Importa getImageUrl
 import { getImageUrl } from '../../utils/helpers.js';
 import { navigate } from '../../router.js';
 import Spinner from '../../components/Spinner/Spinner.js';
 import { showModal, hideModal } from '../../components/Modal/Modal.js';
 import { validateForm } from '../../utils/validator.js';
-// <<< NOVO: Importa o gestor de listeners >>>
+// Importa o gestor de listeners
 import { createListenerManager } from '../../utils/events.js';
 
 // Função que retorna o HTML inicial com placeholders
@@ -34,7 +32,7 @@ export default function PlacaDetailsPage() {
  * @returns {() => void} - A função de cleanup.
  */
 export async function setupPlacaDetailsPage(params) {
-    // <<< NOVO: Cria gestor de listeners para a página >>>
+    // Cria gestor de listeners para esta página
     const listenerManager = createListenerManager();
     const content = document.getElementById('placa-details-content');
     const alugueisListEl = document.getElementById('alugueis-list');
@@ -42,13 +40,22 @@ export async function setupPlacaDetailsPage(params) {
     let placaAtual = null; // Guarda os dados da placa atual
     let mapInstance = null; // Guarda a instância do mapa Leaflet
 
-    // Verifica se ID foi passado
-    if (!params || !params.id) {
-        showToast('ID da placa não fornecido.', 'error');
-        navigate('/placas');
-        return () => {}; // Retorna cleanup vazio
+    const placaId = params?.id;
+    // Verificação robusta no início
+    if (!placaId || String(placaId).trim() === '' || String(placaId) === 'undefined') {
+        console.error("[PlacaDetailsPage] Falha: ID da placa é inválido ou ausente nos parâmetros.", params);
+        showToast('ID da placa não fornecido para visualização.', 'error');
+
+        if (content) { // Renderiza erro imediato
+            content.innerHTML = '<div class="dashboard-page__error">ID da placa ausente ou inválido. Não é possível carregar os detalhes.</div>';
+        }
+
+        // Navega para /placas após um breve delay
+        setTimeout(() => { navigate('/placas'); }, 1000);
+
+        return () => listenerManager.removeAll(); // Aborta e retorna cleanup
     }
-    const placaId = params.id;
+
 
     // --- Carrega clientes (para o modal) ---
     async function loadClientes() {
@@ -56,8 +63,7 @@ export async function setupPlacaDetailsPage(params) {
             clientesDisponiveis = await fetchClientes();
         } catch (error) {
             console.error("Erro ao buscar clientes para o modal", error);
-            // Não impede o carregamento da página, mas o modal de aluguel pode falhar
-            // showToast('Erro ao buscar lista de clientes.', 'error'); // Opcional: notificar
+            // showToast('Erro ao buscar lista de clientes.', 'error'); // Opcional
         }
     }
 
@@ -73,7 +79,7 @@ export async function setupPlacaDetailsPage(params) {
             }
 
             alugueisListEl.innerHTML = `
-                <table class="regioes-page__table"> {/* Reutiliza classes */}
+                <table class="regioes-page__table">
                     <thead>
                         <tr>
                             <th>Cliente</th>
@@ -84,12 +90,11 @@ export async function setupPlacaDetailsPage(params) {
                     </thead>
                     <tbody>
                         ${alugueis.map(a => `
-                            <tr data-aluguel-id="${a.id}"> {/* Assume que API retorna 'id' */}
+                            <tr data-aluguel-id="${a.id}">
                                 <td>${a.cliente_nome || 'N/A'}</td>
-                                {/* Formata data, trata UTC */}
                                 <td>${new Date(a.data_inicio).toLocaleDateString('pt-BR', {timeZone: 'UTC'})}</td>
                                 <td>${new Date(a.data_fim).toLocaleDateString('pt-BR', {timeZone: 'UTC'})}</td>
-                                <td class="regioes-page__actions"> {/* Reutiliza classes */}
+                                <td class="regioes-page__actions">
                                     <button class="regioes-page__action-button regioes-page__action-button--delete delete-aluguel-btn" title="Cancelar Aluguel">
                                         <i class="fas fa-trash"></i>
                                     </button>
@@ -101,7 +106,7 @@ export async function setupPlacaDetailsPage(params) {
             `;
         } catch (error) {
             console.error("Erro ao carregar alugueis:", error);
-            alugueisListEl.innerHTML = '<p class="error-message">Erro ao carregar histórico de alugueis.</p>';
+            alugueisListEl.innerHTML = `<p class="error-message">Erro ao carregar histórico de alugueis: ${error.message}</p>`; // Mostra erro da API
         }
     }
 
@@ -140,8 +145,14 @@ export async function setupPlacaDetailsPage(params) {
     }
 
     function handleAlugarPlaca() {
-        if (!placaAtual || !placaAtual.disponivel) { /* ... como antes ... */ return; }
-        if (clientesDisponiveis.length === 0) { /* ... como antes ... */ return; }
+        if (!placaAtual || !placaAtual.disponivel) {
+            showToast('Esta placa não está disponível para aluguer.', 'warning');
+            return;
+        }
+        if (clientesDisponiveis.length === 0) {
+            showToast('Nenhum cliente disponível para selecionar. Crie um cliente primeiro.', 'warning');
+            return;
+        }
 
         showModal('Alugar Placa', getAluguelFormHTML(), null, hideModal);
 
@@ -153,28 +164,71 @@ export async function setupPlacaDetailsPage(params) {
         const modalElement = document.getElementById('app-modal');
         const closeButtonX = modalElement?.querySelector('.modal__close-btn');
 
-        if (!form || !cancelButton || !submitButton || !modalElement || !closeButtonX) { /* ... erro ... */ return; }
+        if (!form || !cancelButton || !submitButton || !modalElement || !closeButtonX) {
+             console.error("[PlacaDetailsPage] Erro: Elementos do modal de aluguel não encontrados.");
+             hideModal(); // Fecha modal se algo falhou
+             return;
+        }
 
-        const validationRules = { /* ... como antes ... */ };
+        const validationRules = {
+             cliente_id: [{ type: 'required', message: 'Cliente é obrigatório.' }],
+             data_inicio: [{ type: 'required', message: 'Data de início é obrigatória.' }],
+             data_fim: [{ type: 'required', message: 'Data final é obrigatória.' }],
+        };
 
         const handleModalSubmit = async (e) => {
             e.preventDefault();
             const validation = validateForm(form, validationRules);
             const data_inicio = form.querySelector('#data_inicio').value;
             const data_fim = form.querySelector('#data_fim').value;
-            let datasValidas = true;
-            if (data_fim <= data_inicio) { /* ... validação de data ... */ datasValidas = false; }
-            if (!validation.isValid || !datasValidas) { /* ... mostra erro ... */ return; }
+            // <<< OBTÉM O VALOR SELECIONADO >>>
+            const cliente_id = form.querySelector('#cliente_id').value;
 
+            let datasValidas = true;
+            const errorElementDataFim = form.querySelector('[data-for="data_fim"]');
+            if (data_fim <= data_inicio) {
+                if(errorElementDataFim) errorElementDataFim.textContent = 'A data final deve ser posterior à inicial.';
+                datasValidas = false;
+            } else if (errorElementDataFim) {
+                 errorElementDataFim.textContent = ''; // Limpa erro se datas forem válidas
+            }
+
+            // <<< CORREÇÃO PRINCIPAL: VERIFICA SE CLIENTE FOI SELECIONADO E É VÁLIDO >>>
+            let clienteValido = true;
+            const errorElementCliente = form.querySelector('[data-for="cliente_id"]');
+            const clienteSelectElement = form.querySelector('#cliente_id');
+            // Verifica se o valor não é vazio (já coberto pelo 'required' em validationRules)
+            // E verifica explicitamente se não é a string vazia do "Selecione..."
+            if (!cliente_id || cliente_id.trim() === '') {
+                 clienteValido = false;
+                 if (errorElementCliente) errorElementCliente.textContent = 'Por favor, selecione um cliente.';
+                 clienteSelectElement?.classList.add('input-error');
+            } else if (errorElementCliente) {
+                 errorElementCliente.textContent = ''; // Limpa erro se válido
+                 clienteSelectElement?.classList.remove('input-error');
+            }
+            // <<< FIM DA CORREÇÃO >>>
+
+            // Combina todas as validações
+            if (!validation.isValid || !datasValidas || !clienteValido) {
+                showToast('Corrija os erros no formulário.', 'error');
+                const firstErrorInput = form.querySelector('.input-error');
+                if (firstErrorInput) firstErrorInput.focus();
+                return; // Impede o envio se houver erro
+            }
+
+            // Se tudo válido, prossegue para enviar para API
             submitButton.disabled = true; submitButton.textContent = 'A reservar...';
             const aluguelData = {
-                placa_id: placaId, // O backend espera placa_id
-                cliente_id: form.querySelector('#cliente_id').value, // O backend espera cliente_id
+                placa_id: placaId,
+                // <<< USA O VALOR JÁ OBTIDO E VALIDADO >>>
+                cliente_id: cliente_id,
                 data_inicio,
                 data_fim
             };
 
             try {
+                // Chama a API para criar o aluguel
                 await createAluguel(aluguelData);
                 showToast('Placa alugada com sucesso!', 'success');
                 hideModal();
@@ -205,7 +259,7 @@ export async function setupPlacaDetailsPage(params) {
             const statusText = placa.disponivel ? 'Disponível' : 'Indisponível';
             const statusClass = placa.disponivel ? 'placa-details-page__status--disponivel' : 'placa-details-page__status--indisponivel';
             const placeholderUrl = '/assets/img/placeholder.png';
-            // <<< ALTERADO: Usa getImageUrl >>>
+            // Usa getImageUrl
             const imageUrl = getImageUrl(placa.imagem, placeholderUrl);
 
             content.innerHTML = `
@@ -244,12 +298,12 @@ export async function setupPlacaDetailsPage(params) {
                         </div>
                     </div>
                     <div id="details-map" class="placa-details-page__map-container">
-                         ${Spinner('A carregar mapa...')} {/* Placeholder para mapa */}
+                         ${Spinner('A carregar mapa...')}
                     </div>
                 </div>
             `;
 
-            // <<< NOVO: Adiciona listener ao botão Alugar usando o manager da PÁGINA >>>
+            // Adiciona listener ao botão Alugar usando o manager da PÁGINA
             const alugarBtn = document.getElementById('alugar-placa-btn');
             listenerManager.add(alugarBtn, 'click', handleAlugarPlaca);
 
@@ -267,7 +321,7 @@ export async function setupPlacaDetailsPage(params) {
     // --- Inicializa Mapa Leaflet ---
     function initializeMap(coordenadas, numero_placa) {
         const mapElement = document.getElementById('details-map');
-        if (!mapElement) return; // Sai se o elemento não existe
+        if (!mapElement) return;
 
         if (coordenadas && typeof L !== 'undefined') {
             const coordsArray = String(coordenadas).split(',').map(Number);
@@ -294,7 +348,7 @@ export async function setupPlacaDetailsPage(params) {
                          console.error("Erro ao inicializar mapa Leaflet:", mapError);
                          mapElement.innerHTML = '<p class="error-message" style="padding: 1rem;">Erro ao carregar mapa.</p>';
                     }
-                }, 150); // Delay ligeiramente aumentado
+                }, 150);
             } else {
                  mapElement.innerHTML = '<p style="text-align: center; padding: 1rem;">Coordenadas inválidas.</p>';
             }
@@ -328,7 +382,7 @@ export async function setupPlacaDetailsPage(params) {
             }
         }
     };
-    // <<< NOVO: Adiciona listener usando o manager da PÁGINA >>>
+    // Adiciona listener usando o manager da PÁGINA
     listenerManager.add(alugueisListEl, 'click', handleAluguelListClick);
 
 
@@ -340,7 +394,7 @@ export async function setupPlacaDetailsPage(params) {
         loadAlugueis() // Carrega histórico de alugueis
     ]);
 
-     // <<< NOVO: Retorna a função de limpeza da página principal >>>
+     // Retorna a função de cleanup da página principal
      return () => {
          console.log("[PlacaDetailsPage] Cleaning up page listeners and map...");
          if (mapInstance) {

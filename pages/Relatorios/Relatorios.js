@@ -1,10 +1,10 @@
 // pages/Relatorios/Relatorios.js
 import { fetchPlacasPorRegiaoReport } from '../../services/api.js';
 import { showToast } from '../../utils/ui.js';
-// <<< NOVO: Importa o gestor de listeners
 import { createListenerManager } from '../../utils/events.js';
-// Importa Spinner para usar no placeholder
 import Spinner from '../../components/Spinner/Spinner.js';
+// <<< NOVO: Importa os utilitários de gráfico refatorados >>>
+import { destroyExistingChart, generateColors } from '../../utils/charts.js';
 
 // A função que retorna o HTML estático da página, com placeholders.
 export default function RelatoriosPage() {
@@ -56,40 +56,12 @@ export async function setupRelatoriosPage() {
     }
 
     /**
-     * Destrói uma instância de gráfico Chart.js existente pelo ID do canvas.
-     * @param {string} canvasId - O ID do elemento canvas.
+     * <<< REMOVIDA: Função destroyExistingChart (agora importada) >>>
      */
-    function destroyExistingChart(canvasId) {
-        // Tenta buscar pelo ID no nosso objeto de instâncias
-        if (chartInstances[canvasId]) {
-            console.log(`[RelatoriosPage] Destroying chart instance for ${canvasId}`);
-            chartInstances[canvasId].destroy();
-            delete chartInstances[canvasId]; // Remove a referência
-        } else {
-            // Fallback: Tenta buscar diretamente pelo Chart.js
-            const chart = Chart.getChart(canvasId);
-            if (chart) {
-                console.log(`[RelatoriosPage] Destroying chart instance (found via Chart.js) for ${canvasId}`);
-                chart.destroy();
-            }
-        }
-    }
 
     /**
-     * Gera cores aleatórias para os gráficos.
-     * @param {number} numColors - Quantidade de cores a gerar.
-     * @returns {string[]} - Array de cores RGBA.
+     * <<< REMOVIDA: Função generateColors (agora importada) >>>
      */
-    function generateColors(numColors) {
-        const colors = [];
-        for (let i = 0; i < numColors; i++) {
-            const r = Math.floor(Math.random() * 155) + 100; // 100-255
-            const g = Math.floor(Math.random() * 155) + 100; // 100-255
-            const b = Math.floor(Math.random() * 155) + 100; // 100-255
-            colors.push(`rgba(${r}, ${g}, ${b}, 0.7)`); // Mantém alguma transparência
-        }
-        return colors;
-    }
 
     /**
      * Carrega os dados do relatório e renderiza os gráficos.
@@ -107,9 +79,9 @@ export async function setupRelatoriosPage() {
             return;
         }
 
-        // Destrói gráficos existentes ANTES de tentar criar novos
-        destroyExistingChart('placas-por-regiao-chart-bar');
-        destroyExistingChart('placas-por-regiao-chart-pie');
+        // <<< ALTERADO: Chama a função importada passando as instâncias >>>
+        destroyExistingChart(chartInstances, 'placas-por-regiao-chart-bar');
+        destroyExistingChart(chartInstances, 'placas-por-regiao-chart-pie');
 
         // Mostra placeholders e esconde canvas
         barPlaceholder.style.display = 'flex';
@@ -137,6 +109,7 @@ export async function setupRelatoriosPage() {
             // Prepara dados para os gráficos
             const labels = reportData.map(item => item.regiao);
             const data = reportData.map(item => item.total_placas);
+            // <<< ALTERAÇÃO: Chama a função importada >>>
             const backgroundColors = generateColors(data.length);
 
             // Esconde placeholders e mostra canvas ANTES de criar os gráficos
@@ -217,8 +190,9 @@ export async function setupRelatoriosPage() {
     return () => {
         console.log("[RelatoriosPage] Cleaning up charts and listeners...");
         // Destrói as instâncias dos gráficos que foram criadas
-        destroyExistingChart('placas-por-regiao-chart-bar');
-        destroyExistingChart('placas-por-regiao-chart-pie');
+        // <<< ALTERADO: Chama a função importada passando as instâncias >>>
+        destroyExistingChart(chartInstances, 'placas-por-regiao-chart-bar');
+        destroyExistingChart(chartInstances, 'placas-por-regiao-chart-pie');
         // Remove quaisquer listeners que poderiam ter sido adicionados
         listenerManager.removeAll();
     };

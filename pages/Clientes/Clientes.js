@@ -32,7 +32,6 @@ export default function ClientesPage() {
                         </tr>
                     </thead>
                     <tbody id="clientes-table-body">
-                        {/* Conteúdo será preenchido via JS */}
                     </tbody>
                 </table>
             </div>
@@ -119,7 +118,6 @@ export async function setupClientesPage() {
                         <label for="logo">Logo do Cliente (Opcional)</label>
                         <input type="file" id="logo" name="logo" class="modal-form__input" accept="image/*">
                         <div class="placa-form-page__image-preview-container" style="height: 100px; margin-top: 10px;">
-                            {/* Ajuste no src para lidar com null */}
                             <img id="logo-preview" class="placa-form-page__image-preview ${!logoUrl ? 'placa-form-page__image-preview--hidden' : ''}" src="${logoUrl || '#'}" alt="Pré-visualização">
                             <span id="logo-preview-text" style="${logoUrl ? 'display: none;' : ''}">Pré-visualização</span>
                         </div>

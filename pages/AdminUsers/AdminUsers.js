@@ -30,7 +30,6 @@ export default function AdminUsersPage() {
                         </tr>
                     </thead>
                     <tbody id="users-table-body">
-                        {/* Conteúdo preenchido via JS */}
                     </tbody>
                 </table>
             </div>
@@ -215,13 +214,11 @@ export async function setupAdminUsersPage() {
             const isCurrentUser = loggedInUser && String(user._id) === String(loggedInUser.id); // Converter para string para comparação segura
             const disableActions = isCurrentUser ? 'disabled title="Não pode alterar a sua própria conta aqui"' : '';
             return `
-                {/* <<< CORREÇÃO: Usar _id >>> */}
                 <tr data-user-id="${user._id}" data-user-username="${user.username}">
-                    <td>${user._id}</td> {/* <<< CORREÇÃO: Usar _id >>> */}
+                    <td>${user._id}</td> 
                     <td>${user.username}</td>
                     <td>${user.email}</td>
                     <td>
-                        {/* <<< CORREÇÃO: Usar _id >>> */}
                         <select class="admin-users-page__role-select" data-user-id="${user._id}" ${disableActions}>
                             <option value="user" ${user.role === 'user' ? 'selected' : ''}>Utilizador</option>
                             <option value="admin" ${user.role === 'admin' ? 'selected' : ''}>Admin</option>

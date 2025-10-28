@@ -2,8 +2,9 @@
 import { fetchDashboardSummary, fetchPlacasPorRegiaoReport } from '../../services/api.js';
 import { showToast } from '../../utils/ui.js';
 import Spinner from '../../components/Spinner/Spinner.js';
-// <<< NOVO: Importa o gestor de listeners (embora não seja usado diretamente aqui, é boa prática incluir)
 import { createListenerManager } from '../../utils/events.js';
+// <<< NOVO: Importa os utilitários de gráfico refatorados >>>
+import { destroyExistingChart, generateColors } from '../../utils/charts.js';
 
 // Função que retorna o HTML estático da página.
 export default function DashboardPage() {
@@ -39,48 +40,18 @@ export default function DashboardPage() {
  * @returns {() => void} - A função de cleanup.
  */
 export async function setupDashboardPage() {
-    // <<< NOVO: Cria uma instância do gestor (embora não adicione listeners específicos da página)
     const listenerManager = createListenerManager();
     const summaryContainer = document.getElementById('dashboard-summary');
     // Objeto para guardar as instâncias dos gráficos Chart.js
     let chartInstances = {};
 
     /**
-     * Destrói uma instância de gráfico Chart.js existente pelo ID do canvas.
-     * @param {string} canvasId - O ID do elemento canvas.
+     * <<< REMOVIDA: Função destroyExistingChart (agora importada) >>>
      */
-    function destroyExistingChart(canvasId) {
-        // Tenta buscar pelo ID no nosso objeto de instâncias
-        if (chartInstances[canvasId]) {
-             console.log(`[Dashboard] Destroying chart instance for ${canvasId}`);
-             chartInstances[canvasId].destroy();
-             delete chartInstances[canvasId]; // Remove a referência
-        } else {
-             // Fallback: Tenta buscar diretamente pelo Chart.js (pode já ter sido destruído)
-             const chart = Chart.getChart(canvasId);
-             if (chart) {
-                 console.log(`[Dashboard] Destroying chart instance (found via Chart.js) for ${canvasId}`);
-                 chart.destroy();
-             }
-        }
-    }
-
+    
     /**
-     * Gera cores aleatórias para os gráficos.
-     * @param {number} numColors - Quantidade de cores a gerar.
-     * @returns {string[]} - Array de cores RGBA.
+     * <<< REMOVIDA: Função generateColors (agora importada) >>>
      */
-    function generateColors(numColors) {
-        const colors = [];
-        for (let i = 0; i < numColors; i++) {
-            // Gera cores RGB com valores entre 100 e 255 para melhor visibilidade
-            const r = Math.floor(Math.random() * 155) + 100;
-            const g = Math.floor(Math.random() * 155) + 100;
-            const b = Math.floor(Math.random() * 155) + 100;
-            colors.push(`rgba(${r}, ${g}, ${b}, 0.7)`); // Usa transparência
-        }
-        return colors;
-    }
 
     /**
      * Carrega os dados e renderiza os gráficos de barras e pizza.
@@ -107,9 +78,9 @@ export async function setupDashboardPage() {
             return;
         }
 
-        // Destrói gráficos existentes ANTES de tentar criar novos
-        destroyExistingChart('dashboard-chart-bar');
-        destroyExistingChart('dashboard-chart-pie');
+        // <<< ALTERADO: Chama a função importada passando as instâncias >>>
+        destroyExistingChart(chartInstances, 'dashboard-chart-bar');
+        destroyExistingChart(chartInstances, 'dashboard-chart-pie');
 
         // Mostra placeholders e esconde canvas
         barPlaceholder.style.display = 'flex'; // Usar flex para centralizar spinner
@@ -133,6 +104,7 @@ export async function setupDashboardPage() {
             // Prepara dados para os gráficos
             const labels = reportData.map(item => item.regiao);
             const data = reportData.map(item => item.total_placas);
+            // <<< ALTERAÇÃO: Chama a função importada >>>
             const backgroundColors = generateColors(data.length);
 
             // Esconde placeholders e mostra canvas ANTES de criar os gráficos
@@ -256,15 +228,12 @@ export async function setupDashboardPage() {
         loadCharts()
     ]);
 
-    // O listener de 'search' do Header não é relevante aqui
-
-    // <<< NOVO: Retorna a função de limpeza
+    // Retorna a função de limpeza
     return () => {
         console.log("[DashboardPage] Cleaning up charts and listeners...");
-        // Destrói as instâncias dos gráficos que foram criadas
-        destroyExistingChart('dashboard-chart-bar');
-        destroyExistingChart('dashboard-chart-pie');
-        // Remove quaisquer listeners que poderiam ter sido adicionados (embora não haja nenhum neste caso)
+        // <<< ALTERADO: Chama a função importada passando as instâncias >>>
+        destroyExistingChart(chartInstances, 'dashboard-chart-bar');
+        destroyExistingChart(chartInstances, 'dashboard-chart-pie');
         listenerManager.removeAll();
     };
 }

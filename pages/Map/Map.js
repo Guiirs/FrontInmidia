@@ -117,7 +117,6 @@ export async function setupMapPage() {
                         marker.bindPopup(`
                             <h4>Placa: ${placa.numero_placa || 'N/A'}</h4>
                             <p>${placa.nomeDaRua || 'Endereço não informado'}</p>
-                            {/* Usa _id que vem do backend Mongoose */}
                             <a href="/placas/${placa._id}" data-link style="font-weight: 500;">Ver Detalhes</a>
                         `);
                         markerGroup.addLayer(marker);

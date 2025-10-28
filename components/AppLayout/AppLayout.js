@@ -3,23 +3,18 @@
 import Sidebar, { setupSidebar } from '../Sidebar/Sidebar.js';
 import Header, { setupHeader } from '../Header/Header.js';
 
-// Guarda as funções de cleanup do layout (Sidebar e Header)
-let sidebarCleanup = null;
-let headerCleanup = null;
+// As variáveis de cleanup foram REMOVIDAS daqui (do escopo do módulo)
 
 export default function AppLayout({ pageContentHTML, pageSetupFunction, params, title }) {
     const app = document.getElementById('app');
 
-    // <<< NOVO: Limpa listeners antigos da Sidebar e Header ANTES de re-renderizar
-    if (typeof sidebarCleanup === 'function') {
-        sidebarCleanup();
-        sidebarCleanup = null;
-    }
-    if (typeof headerCleanup === 'function') {
-        headerCleanup();
-        headerCleanup = null;
-    }
-    // --- Fim Limpeza Layout ---
+    // As funções de cleanup agora são locais para esta renderização
+    let sidebarCleanup = null;
+    let headerCleanup = null;
+    let pageCleanupFunction = null;
+
+    // A lógica de limpeza que existia aqui foi REMOVIDA
+    // pois ela causava a fuga de memória.
 
     // 1. Renderiza o HTML
     app.innerHTML = `
@@ -33,27 +28,25 @@ export default function AppLayout({ pageContentHTML, pageSetupFunction, params, 
     `;
 
     // 2. Executa setup da Sidebar e Header e guarda as suas funções de cleanup
-    //    (ASSUMINDO que setupSidebar/setupHeader serão modificadas para retornar cleanup)
     try {
-        sidebarCleanup = setupSidebar(); // Guarda a função de limpeza retornada
+        sidebarCleanup = setupSidebar(); // Guarda na variável local
     } catch (e) {
         console.error("Error setting up Sidebar:", e);
     }
     try {
-        headerCleanup = setupHeader(title); // Passa o título e guarda a limpeza
+        headerCleanup = setupHeader(title); // Passa o título e guarda na variável local
     } catch (e) {
         console.error("Error setting up Header:", e);
     }
 
 
     // 3. Executa a lógica da página específica
-    let pageCleanupFunction = null;
     const pageContentElement = document.getElementById('page-content'); // Garante que o elemento existe
 
     if (pageSetupFunction && typeof pageSetupFunction === 'function' && pageContentElement) {
         try {
             // Passa os parâmetros para a função de setup da página
-            pageCleanupFunction = pageSetupFunction(params);
+            pageCleanupFunction = pageSetupFunction(params); // Guarda na variável local
         } catch (e) {
             console.error(`[AppLayout] Error executing setup for page "${title}":`, e);
             if (pageContentElement) {
@@ -65,6 +58,36 @@ export default function AppLayout({ pageContentHTML, pageSetupFunction, params, 
          console.error("[AppLayout] Critical error: #page-content element not found after render!");
     }
 
-    // Retorna a função de limpeza DA PÁGINA para o router gerenciar
-    return pageCleanupFunction;
+    // 4. RETORNA UMA FUNÇÃO DE LIMPEZA COMBINADA
+    // O router.js irá guardar e chamar esta função na próxima navegação.
+    return () => {
+        console.log(`[AppLayout] Cleaning up layout (Header, Sidebar) and page (${title})...`);
+        
+        // Limpa a página
+        if (typeof pageCleanupFunction === 'function') {
+            try {
+                pageCleanupFunction();
+            } catch (e) {
+                console.error(`[AppLayout] Error during PAGE cleanup (${title}):`, e);
+            }
+        }
+        
+        // Limpa o Header
+        if (typeof headerCleanup === 'function') {
+            try {
+                headerCleanup();
+            } catch (e) {
+                console.error("[AppLayout] Error during HEADER cleanup:", e);
+            }
+        }
+        
+        // Limpa a Sidebar
+        if (typeof sidebarCleanup === 'function') {
+            try {
+                sidebarCleanup();
+            } catch (e) {
+                console.error("[AppLayout] Error during SIDEBAR cleanup:", e);
+            }
+        }
+    };
 }
